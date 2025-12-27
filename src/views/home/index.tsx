@@ -1,5 +1,5 @@
 // Next, React
-import { FC, useEffect, useState } from "react";
+import { FC, useEffect, useState, useRef } from "react";
 import pkg from "../../../package.json";
 
 // ❌ DO NOT EDIT ANYTHING ABOVE THIS LINE
@@ -94,6 +94,41 @@ const GameSandbox: FC = () => {
     right: boolean;
   }>({ left: false, right: false });
   const [FruitIdCounter, setFruitIdCounter] = useState(0);
+
+  // Audio objects for sound effects
+  const audioRefs = useRef<{
+    start: HTMLAudioElement;
+    collect: HTMLAudioElement;
+    badcollect: HTMLAudioElement;
+    lose: HTMLAudioElement;
+    bgMusic: HTMLAudioElement;
+  }>({
+    start: new Audio("/sounds/start.mp3"),
+    collect: new Audio("/sounds/collect.mp3"),
+    badcollect: new Audio("/sounds/badcollect.mp3"),
+    lose: new Audio("/sounds/lose.mp3"),
+    bgMusic: new Audio("/sounds/bg-music.mp3"),
+  });
+
+  // Configure background music to loop
+  useEffect(() => {
+    const bgMusic = audioRefs.current.bgMusic;
+    bgMusic.loop = true;
+    bgMusic.volume = 0.5; // Set background music volume to 50%
+
+    // Cleanup: stop all audio when component unmounts
+    return () => {
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+    };
+  }, []);
+
+  // Stop background music when game over
+  useEffect(() => {
+    if (gameOver) {
+      audioRefs.current.bgMusic.pause();
+    }
+  }, [gameOver]);
 
   useEffect(() => {
     if (gameOver) return;
@@ -208,6 +243,11 @@ const GameSandbox: FC = () => {
             setScore((s) => s + 1);
             setCaughtItem({ image: ball.image });
             setShowCaughtItem(true);
+            // Play collect sound
+            audioRefs.current.collect.currentTime = 0;
+            audioRefs.current.collect.play().catch(() => {
+              // Ignore audio play errors (e.g., user hasn't interacted yet)
+            });
             // Don't add this ball back (it's caught)
           } else {
             remainingFruits.push(ball);
@@ -231,7 +271,21 @@ const GameSandbox: FC = () => {
             // Collision with bad ball
             setLives((l) => {
               const newLives = l - 1;
-              if (newLives <= 0) setGameOver(true);
+              if (newLives <= 0) {
+                setGameOver(true);
+                // Play lose sound when game over
+                audioRefs.current.bgMusic.pause();
+                audioRefs.current.lose.currentTime = 0;
+                audioRefs.current.lose.play().catch(() => {
+                  // Ignore audio play errors
+                });
+              } else {
+                // Play badcollect sound when hit but not game over
+                audioRefs.current.badcollect.currentTime = 0;
+                audioRefs.current.badcollect.play().catch(() => {
+                  // Ignore audio play errors
+                });
+              }
               return newLives;
             });
             setCaughtItem({ image: ball.image });
@@ -271,6 +325,20 @@ const GameSandbox: FC = () => {
     setBadFruits([]);
     setKeysPressed({ left: false, right: false });
     setFruitIdCounter(0);
+
+    // Play start sound and background music
+    audioRefs.current.start.currentTime = 0;
+    audioRefs.current.start.play().catch(() => {
+      // Ignore audio play errors
+    });
+
+    // Start background music after a short delay
+    setTimeout(() => {
+      audioRefs.current.bgMusic.currentTime = 0;
+      audioRefs.current.bgMusic.play().catch(() => {
+        // Ignore audio play errors
+      });
+    }, 500);
   };
 
   const handleTouch = (direction: "left" | "right") => {
