@@ -52,6 +52,29 @@ export const HomeView: FC = () => {
 // Replace this entire GameSandbox component with the one AI generates.
 // Keep the name `GameSandbox` and the `FC` type.
 
+export const GOOD_ITEMS = [
+  { id: "green_apple", name: "Green Apple", image: "green-apple.png" },
+  { id: "pear", name: "Pear", image: "pear.png" },
+  { id: "red_apple", name: "Red Apple", image: "red-apple.png" },
+  { id: "strawberry", name: "Strawberry", image: "strawberry.png" },
+  { id: "banana", name: "Banana", image: "banana.png" },
+  { id: "mango", name: "Mango", image: "mango.png" },
+  { id: "orange", name: "Orange", image: "orange.png" },
+  { id: "papaya", name: "Papaya", image: "papaya.png" },
+  { id: "grapes", name: "Grapes", image: "grapes.png" },
+  { id: "plum", name: "Plum", image: "plum.png" },
+  { id: "blueberry", name: "Blueberry", image: "blueberry.png" },
+  { id: "golden_apple", name: "Golden Apple", image: "golden-apple.png" },
+];
+
+export const BAD_ITEMS = [
+  { id: "bomb", name: "Bomb", image: "bomb.png" },
+  { id: "knife", name: "Knife", image: "knife.png" },
+  { id: "spike_ball", name: "Spike Ball", image: "spikes.png" },
+  { id: "poison_bottle", name: "Poison Bottle", image: "poison.png" },
+  { id: "fireball", name: "Fireball", image: "fireball.png" },
+];
+
 const GameSandbox: FC = () => {
   const [gameOver, setGameOver] = useState(true);
   const [score, setScore] = useState(0);
@@ -59,26 +82,18 @@ const GameSandbox: FC = () => {
   const [level, setLevel] = useState(1);
   const [playerX, setPlayerX] = useState(50);
   const [goodFruits, setGoodFruits] = useState<
-    Array<{ id: number; x: number; y: number; color: string }>
+    Array<{ id: number; x: number; y: number; itemId: string; image: string }>
   >([]);
   const [badFruits, setBadFruits] = useState<
-    Array<{ id: number; x: number; y: number; color: string }>
+    Array<{ id: number; x: number; y: number; itemId: string; image: string }>
   >([]);
-  const [playerColor, setPlayerColor] = useState("bg-green-500");
+  const [caughtItem, setCaughtItem] = useState<{ image: string } | null>(null);
+  const [showCaughtItem, setShowCaughtItem] = useState(false);
   const [keysPressed, setKeysPressed] = useState<{
     left: boolean;
     right: boolean;
   }>({ left: false, right: false });
   const [FruitIdCounter, setFruitIdCounter] = useState(0);
-
-  const goodFruitsList = ["bg-red-500", "bg-blue-500", "bg-yellow-400"];
-  const badFruitsList = [
-    "bg-black",
-    "bg-purple-600",
-    "bg-green-900",
-    "bg-yellow-900",
-    "bg-white",
-  ];
 
   useEffect(() => {
     if (gameOver) return;
@@ -120,14 +135,16 @@ const GameSandbox: FC = () => {
       // Spawn good fruits
       if (Math.random() < 0.02) {
         setFruitIdCounter((id) => id + 1);
+        const randomItem =
+          GOOD_ITEMS[Math.floor(Math.random() * GOOD_ITEMS.length)];
         setGoodFruits((fruits) => [
           ...fruits,
           {
             id: FruitIdCounter,
             x: Math.random() * 92,
             y: 0,
-            color:
-              goodFruitsList[Math.floor(Math.random() * goodFruitsList.length)],
+            itemId: randomItem.id,
+            image: randomItem.image,
           },
         ]);
       }
@@ -136,14 +153,16 @@ const GameSandbox: FC = () => {
       const badSpawnChance = score < 30 ? 0.05 : score < 50 ? 0.1 : 0.2;
       if (Math.random() < badSpawnChance) {
         setFruitIdCounter((id) => id + 1);
+        const randomItem =
+          BAD_ITEMS[Math.floor(Math.random() * BAD_ITEMS.length)];
         setBadFruits((fruits) => [
           ...fruits,
           {
             id: FruitIdCounter + 1,
             x: Math.random() * 92,
             y: 0,
-            color:
-              badFruitsList[Math.floor(Math.random() * badFruitsList.length)],
+            itemId: randomItem.id,
+            image: randomItem.image,
           },
         ]);
       }
@@ -187,7 +206,8 @@ const GameSandbox: FC = () => {
           if (ball.y >= 80 && ball.y <= 88 && Math.abs(ball.x - playerX) < 6) {
             // Collision detected
             setScore((s) => s + 1);
-            setPlayerColor(ball.color);
+            setCaughtItem({ image: ball.image });
+            setShowCaughtItem(true);
             // Don't add this ball back (it's caught)
           } else {
             remainingFruits.push(ball);
@@ -214,7 +234,8 @@ const GameSandbox: FC = () => {
               if (newLives <= 0) setGameOver(true);
               return newLives;
             });
-            setPlayerColor(ball.color);
+            setCaughtItem({ image: ball.image });
+            setShowCaughtItem(true);
             hitDetected = true;
             // Don't add this ball back (it hit player)
           } else {
@@ -228,13 +249,24 @@ const GameSandbox: FC = () => {
     return () => clearInterval(collisionCheck);
   }, [gameOver, playerX]);
 
+  // Hide caught item after 1 second
+  useEffect(() => {
+    if (showCaughtItem) {
+      const timeout = setTimeout(() => {
+        setShowCaughtItem(false);
+      }, 1000);
+      return () => clearTimeout(timeout);
+    }
+  }, [showCaughtItem]);
+
   const playAgain = () => {
     setGameOver(false);
     setScore(0);
     setLives(3);
     setLevel(1);
     setPlayerX(50);
-    setPlayerColor("bg-green-500");
+    setCaughtItem(null);
+    setShowCaughtItem(false);
     setGoodFruits([]);
     setBadFruits([]);
     setKeysPressed({ left: false, right: false });
@@ -251,16 +283,33 @@ const GameSandbox: FC = () => {
 
   return (
     <div className="w-full h-full flex items-center justify-center bg-white p-0">
-      <div className="relative w-full h-full bg-white overflow-hidden">
+      <div
+        className="relative w-full h-full overflow-hidden"
+        style={{
+          backgroundImage: "url(/bg.png)",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+        }}
+      >
         {!gameOver && (
           <>
-            <div className="absolute top-1 left-1 text-[10px] font-bold text-gray-800 z-20">
+            <div className="absolute top-1 left-1 text-[10px] font-bold text-white z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               Score: {score}
             </div>
-            <div className="absolute top-1 right-1 text-[10px] font-bold text-gray-800 z-20">
-              Lives: {lives}
+            <div className="absolute top-1 right-1 flex flex-col items-end gap-1 z-20">
+              <div className="text-[10px] font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                Lives: {lives}
+              </div>
+              {showCaughtItem && caughtItem && (
+                <img
+                  src={`/${caughtItem.image}`}
+                  alt="Caught item"
+                  className="w-4 h-4 object-contain drop-shadow-sm"
+                />
+              )}
             </div>
-            <div className="absolute top-5 left-0 right-0 text-center text-[10px] font-bold text-gray-800 z-20">
+            <div className="absolute top-5 left-0 right-0 text-center text-[10px] font-bold text-white z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               Level: {level}
             </div>
           </>
@@ -269,65 +318,91 @@ const GameSandbox: FC = () => {
         {!gameOver && (
           <div className="absolute inset-0 top-10">
             {goodFruits.map((ball) => (
-              <div
+              <img
                 key={`good-${ball.id}`}
-                className={`absolute w-4 h-4 ${ball.color} rounded-full shadow-sm transition-all`}
-                style={{ left: `${ball.x}%`, top: `${ball.y}%` }}
+                src={`/${ball.image}`}
+                alt={ball.itemId}
+                className="absolute w-4 h-4 object-contain drop-shadow-sm transition-all"
+                style={{
+                  left: `${ball.x}%`,
+                  top: `${ball.y}%`,
+                  transform: "translateX(-50%)",
+                }}
               />
             ))}
 
             {badFruits.map((ball) => (
-              <div
+              <img
                 key={`bad-${ball.id}`}
-                className={`absolute w-4 h-4 ${ball.color} rounded-full shadow-sm border border-gray-600 transition-all`}
-                style={{ left: `${ball.x}%`, top: `${ball.y}%` }}
+                src={`/${ball.image}`}
+                alt={ball.itemId}
+                className="absolute w-4 h-4 object-contain drop-shadow-sm transition-all"
+                style={{
+                  left: `${ball.x}%`,
+                  top: `${ball.y}%`,
+                  transform: "translateX(-50%)",
+                }}
               />
             ))}
 
-            <div
-              className={`absolute bottom-12 w-5 h-5 ${playerColor} rounded shadow-md transition-all duration-100 border border-gray-700`}
-              style={{ left: `${playerX}%` }}
+            <img
+              src="/player.png"
+              alt="Player"
+              className="absolute bottom-12 w-12 h-12 transition-all duration-100 drop-shadow-lg"
+              style={{ left: `${playerX}%`, transform: "translateX(-50%)" }}
             />
           </div>
         )}
 
         {gameOver && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-white">
+          <div
+            className="absolute inset-0 flex flex-col items-center justify-center"
+            style={{
+              backgroundImage: "url(/bg.png)",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+            }}
+          >
             <div className="text-center space-y-3 px-8">
-              <h2 className="text-2xl font-bold text-gray-800">GAME OVER!</h2>
-              <p className="text-base font-semibold text-gray-700">
-                Final Score: {score}
+              <h2 className="text-2xl font-bold text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                GAME OVER!
+              </h2>
+              <p className="text-base font-semibold text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                Score: {score}
               </p>
               <button
                 onClick={playAgain}
-                className="mt-3 px-6 py-2 bg-green-500 text-white text-sm font-bold rounded-full shadow-md hover:bg-green-600 transition-colors"
+                className="mt-3 px-6 py-2 bg-purple-500 text-white text-xs font-bold rounded-full shadow-md hover:bg-purple-600 transition-colors"
               >
-                PLAY AGAIN
+                PLAY
               </button>
-              <p className="text-[10px] text-gray-600 mt-2">
-                Press SPACE to play
-              </p>
             </div>
+            <p className="text-center text-[9px] text-white px-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] mt-3">
+              collect fruits! avoid dangerous items!
+            </p>
           </div>
         )}
 
         {!gameOver && (
           <>
-            <div className="absolute bottom-8 left-0 right-0 text-center text-[9px] text-gray-600 px-2">
-              <p>Collect PRIMARY colors! Avoid all others!</p>
+            <div className="absolute bottom-8 left-0 right-0 text-center text-[9px] text-white px-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+              <p className="text-[8px]">
+                Collect fruits! Avoid dangerous items!
+              </p>
             </div>
             <div className="absolute bottom-1 left-1 right-1 flex justify-between gap-1 z-20">
               <button
                 onTouchStart={() => handleTouch("left")}
                 onClick={() => handleTouch("left")}
-                className="flex-1 bg-green-500 text-white text-sm font-bold py-1.5 rounded shadow-md active:bg-green-600"
+                className="flex-1 bg-purple-500 text-white text-sm font-bold max-w-6 h-6 rounded shadow-md active:bg-purple-600"
               >
                 ←
               </button>
               <button
                 onTouchStart={() => handleTouch("right")}
                 onClick={() => handleTouch("right")}
-                className="flex-1 bg-green-500 text-white text-sm font-bold py-1.5 rounded shadow-md active:bg-green-600"
+                className="flex-1 bg-purple-500 text-white text-sm font-bold max-w-6 h-6 rounded shadow-md active:bg-purple-600"
               >
                 →
               </button>
